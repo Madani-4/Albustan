@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d47a1" />
+  <title>إدارة المجمع السكني</title>
+  <!-- مكتبة Tesseract.js لقراءة النصوص بالكاميرا (تعمل داخل المتصفح) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #eef2f6;
+      --text: #111827;
+      --text-muted: #4b5563;
+      --border: #d1d5db;
+      --primary: #0d47a1;
+      --primary-text: #ffffff;
+
+      --done-text: #1b5e20;
+      --done-bg: #c8e6c9;
+      --pending-text: #0d47a1;
+      --pending-bg: #bbdefb;
+      --resch-text: #e65100;
+      --resch-bg: #ffe0b2;
+      --danger: #c62828;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-2: #334155;
+        --text: #f8fafc;
+        --text-muted: #cbd5e1;
+        --border: #475569;
+        --primary: #3b82f6;
+        --primary-text: #ffffff;
+
+        --done-text: #86efac;
+        --done-bg: #14532d;
+        --pending-text: #93c5fd;
+        --pending-bg: #1e3a8a;
+        --resch-text: #fdba74;
+        --resch-bg: #7c2d12;
+        --danger: #ef4444;
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+    }
+
+    /* Header & Summary */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    .app-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+    }
+
+    .app-bar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 0 12px 10px;
+      text-align: center;
+    }
+
+    .summary-box {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 6px 4px;
+    }
+
+    .summary-box .num {
+      font-size: 17px;
+      font-weight: 900;
+      display: block;
+    }
+
+    .summary-box .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+
+    /* Main Content */
+    .container {
+      padding: 12px;
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .search-box {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 15px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 0 6px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+
+    .chip {
+      white-space: nowrap;
+      padding: 7px 13px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+
+    /* List Cards */
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      direction: ltr;
+      text-align: right;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      border: none;
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      min-width: 108px;
+      text-align: center;
+    }
+
+    .status-NOT_STARTED { background: var(--pending-bg); color: var(--pending-text); }
+    .status-RESCHEDULED { background: var(--resch-bg); color: var(--resch-text); }
+    .status-DONE { background: var(--done-bg); color: var(--done-text); }
+
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: var(--danger);
+      font-size: 18px;
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+
+    /* Thumb-Friendly Bottom Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 10px;
+      z-index: 25;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+    }
+
+    .btn-lg {
+      height: 50px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: var(--primary-text); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+    /* Modal / Dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      width: 100%;
+      max-width: 500px;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h2 { margin: 0; font-size: 18px; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .prefix-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 18px;
+    }
+
+    .modal-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Undo Snackbar */
+    .snackbar {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      gap: 16px;
+      z-index: 60;
+      min-width: 280px;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .snackbar.show { display: flex; }
+    .snackbar button {
+      background: transparent;
+      border: none;
+      color: #93c5fd;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* OCR Camera Overlay */
+    .camera-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+    }
+    .camera-overlay.open { display: flex; }
+
+    #cameraVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .roi-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 82%;
+      height: 110px;
+      border: 3px solid #4caf50;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.62);
+      pointer-events: none;
+    }
+
+    .roi-hint {
+      position: fixed;
+      top: calc(50% - 95px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .cam-controls {
+      position: fixed;
+      bottom: 36px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      padding: 0 20px;
+    }
+
+    .cam-btn {
+      padding: 14px 20px;
+      border-radius: 999px;
+      border: none;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 36px 16px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="top-header">
+    <div class="app-bar">
+      <h1>إدارة المجمع السكني</h1>
+      <button class="icon-btn" onclick="document.getElementById('importInput').click()">📥 استيراد ملف</button>
+      <input type="file" id="importInput" accept=".csv,.txt" style="display:none" onchange="handleImport(event)" />
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-box">
+        <span class="num" id="statTotal">0</span>
+        <span class="lbl">الإجمالي</span>
+      </div>
+      <div class="summary-box">
+        <span class="num" id="statDone" style="color:var(--done-text)">0</span>
+        <span class="lbl">المنجز</span>
+      </div>
+      <div class="summary-box">
+        <span class="num" id="statPending" style="color:var(--pending-text)">0</span>
+        <span class="lbl">المتبقي</span>
+      </div>
+      <div class="summary-box">
+        <span class="num" id="statResch" style="color:var(--resch-text)">0</span>
+        <span class="lbl">المؤجل</span>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabVillas" onclick="switchTab('villas')">🏠 الفلل (<span id="countVillas">0</span>)</button>
+      <button class="tab-btn" id="tabBikes" onclick="switchTab('bikes')">🚲 الدراجات (<span id="countBikes">0</span>)</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="container">
+    <!-- Villas Section -->
+    <section id="sectionVillas">
+      <input type="search" id="searchVillas" class="search-box" placeholder="ابحث باسم الفيلا (مثال: 3s أو 003S)" oninput="render()" />
+      <div class="filters">
+        <button class="chip active" data-filter="ALL" onclick="setFilter('ALL')">الكل</button>
+        <button class="chip" data-filter="NOT_STARTED" onclick="setFilter('NOT_STARTED')">المتبقي</button>
+        <button class="chip" data-filter="RESCHEDULED" onclick="setFilter('RESCHEDULED')">المؤجل</button>
+        <button class="chip" data-filter="DONE" onclick="setFilter('DONE')">المنجز</button>
+      </div>
+      <div id="villasList" class="list"></div>
+    </section>
+
+    <!-- Bikes Section -->
+    <section id="sectionBikes" style="display:none">
+      <input type="search" id="searchBikes" class="search-box" placeholder="ابحث برقم اللوحة (مثال: ALB-045)" oninput="render()" />
+      <div id="bikesList" class="list"></div>
+    </section>
+  </main>
+
+  <!-- Bottom Thumb-Friendly Bar -->
+  <footer class="bottom-bar">
+    <button class="btn-lg btn-secondary" onclick="exportAndShareCSV()">📤 تصدير ومشاركة</button>
+    <button class="btn-lg btn-primary" id="addBtn" onclick="openAddModal()">➕ إضافة فيلا</button>
+  </footer>
+
+  <!-- Add Villa Modal -->
+  <div class="modal-backdrop" id="villaModal">
+    <div class="modal">
+      <h2>إضافة فيلا جديدة</h2>
+      <input type="text" id="villaInput" class="search-box" dir="ltr" placeholder="مثال: 003S أو 0134F" />
+      <div class="prefix-row" id="villaStatusChips">
+        <button class="chip active" data-status="NOT_STARTED" onclick="selectVillaStatus('NOT_STARTED')">Not Started</button>
+        <button class="chip" data-status="RESCHEDULED" onclick="selectVillaStatus('RESCHEDULED')">Rescheduled</button>
+        <button class="chip" data-status="DONE" onclick="selectVillaStatus('DONE')">Done</button>
+      </div>
+      <div class="error-msg" id="villaError"></div>
+      <div class="modal-buttons">
+        <button class="btn-lg btn-primary" onclick="saveVilla(true)">حفظ وإضافة أخرى</button>
+        <button class="btn-lg btn-secondary" onclick="saveVilla(false)">حفظ وإغلاق</button>
+      </div>
+      <button class="icon-btn" onclick="closeModals()">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- Add Bike Modal -->
+  <div class="modal-backdrop" id="bikeModal">
+    <div class="modal">
+      <h2>إضافة دراجة جديدة</h2>
+      <div class="prefix-row">
+        <button class="chip" onclick="setBikePrefix('ALB-')">ALB-</button>
+        <button class="chip" onclick="setBikePrefix('ALB-A-')">ALB-A-</button>
+        <button class="chip" onclick="setBikePrefix('ALB-B-')">ALB-B-</button>
+      </div>
+      <div class="input-row">
+        <input type="text" id="bikeInput" class="search-box" dir="ltr" value="ALB-" placeholder="ALB-045" />
+        <button class="icon-btn" style="font-size:20px" onclick="openCameraScanner()" title="مسح بالكاميرا">📷</button>
+      </div>
+      <div class="prefix-row" id="bikeTypeChips">
+        <button class="chip active" data-type="Bicycle" onclick="selectBikeType('Bicycle')">Bicycle</button>
+        <button class="chip" data-type="Tricycle" onclick="selectBikeType('Tricycle')">Tricycle</button>
+      </div>
+      <div class="error-msg" id="bikeError"></div>
+      <div class="modal-buttons">
+        <button class="btn-lg btn-primary" onclick="saveBike(true)">حفظ وإضافة أخرى</button>
+        <button class="btn-lg btn-secondary" onclick="saveBike(false)">حفظ وإغلاق</button>
+      </div>
+      <button class="icon-btn" onclick="closeModals()">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- Undo Snackbar -->
+  <div class="snackbar" id="snackbar">
+    <span id="snackbarText"></span>
+    <button id="snackbarUndoBtn" onclick="executeUndo()">تراجع</button>
+  </div>
+
+  <!-- OCR Camera Overlay -->
+  <div class="camera-overlay" id="cameraOverlay">
+    <video id="cameraVideo" autoplay playsinline></video>
+    <div class="roi-box"></div>
+    <div class="roi-hint" id="ocrHint">ضع اللوحة داخل المستطيل (ALB-...)</div>
+    <div class="cam-controls">
+      <button class="cam-btn" style="background:#ef4444;color:#fff" onclick="closeCameraScanner()">إغلاق</button>
+      <button class="cam-btn" style="background:#facc15;color:#000" id="flashBtn" onclick="toggleFlash()">🔦 فلاش</button>
+      <button class="cam-btn" style="background:#22c55e;color:#fff" onclick="captureAndScan()">التقاط وقراءة</button>
+    </div>
+    <canvas id="roiCanvas" style="display:none"></canvas>
+  </div>
+
+  <script>
+    // ---------- State & Storage ----------
+    const STORAGE_KEY = 'compound_manager_v1';
+    let state = loadState();
+    let currentTab = 'villas';
+    let currentFilter = 'ALL';
+    let selectedVillaStatus = 'NOT_STARTED';
+    let selectedBikeType = 'Bicycle';
+    let undoCallback = null;
+    let snackbarTimer = null;
+
+    let cameraStream = null;
+    let flashOn = false;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return {
+        villas: [
+          { id: 1, name: '003S', status: 'NOT_STARTED', completedAt: null },
+          { id: 2, name: '0134F', status: 'DONE', completedAt: Date.now() },
+          { id: 3, name: '012A', status: 'RESCHEDULED', completedAt: null }
+        ],
+        bikes: [
+          { id: 1, plate: 'ALB-045', type: 'Bicycle' },
+          { id: 2, plate: 'ALB-A-102', type: 'Tricycle' }
+        ]
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // ---------- Helpers ----------
+    function normalizeText(str) {
+      return (str || '').trim().toUpperCase().replace(/\s+/g, '');
+    }
+
+    function stripLeadingZeros(str) {
+      return normalizeText(str).replace(/^0+(?!$)/, '');
+    }
+
+    function vibrate(ms = 40) {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '-';
+      const d = new Date(ts);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function showSnackbar(text, onUndo = null) {
+      clearTimeout(snackbarTimer);
+      document.getElementById('snackbarText').textContent = text;
+      const undoBtn = document.getElementById('snackbarUndoBtn');
+      undoBtn.style.display = onUndo ? 'inline-block' : 'none';
+      undoCallback = onUndo;
+      const sb = document.getElementById('snackbar');
+      sb.classList.add('show');
+      snackbarTimer = setTimeout(() => {
+        sb.classList.remove('show');
+        undoCallback = null;
+      }, 4000);
+    }
+
+    function executeUndo() {
+      if (undoCallback) {
+        undoCallback();
+        undoCallback = null;
+        document.getElementById('snackbar').classList.remove('show');
+        saveState();
+        render();
+      }
+    }
+
+    // ---------- Tabs & Filters ----------
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('tabVillas').classList.toggle('active', tab === 'villas');
+      document.getElementById('tabBikes').classList.toggle('active', tab === 'bikes');
+      document.getElementById('sectionVillas').style.display = tab === 'villas' ? 'block' : 'none';
+      document.getElementById('sectionBikes').style.display = tab === 'bikes' ? 'block' : 'none';
+      document.getElementById('addBtn').textContent = tab === 'villas' ? '➕ إضافة فيلا' : '➕ إضافة دراجة';
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filters .chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      render();
+    }
+
+    // ---------- Render ----------
+    function render() {
+      const total = state.villas.length;
+      const done = state.villas.filter(v => v.status === 'DONE').length;
+      const pending = state.villas.filter(v => v.status === 'NOT_STARTED').length;
+      const resch = state.villas.filter(v => v.status === 'RESCHEDULED').length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statDone').textContent = done;
+      document.getElementById('statPending').textContent = pending;
+      document.getElementById('statResch').textContent = resch;
+      document.getElementById('countVillas').textContent = total;
+      document.getElementById('countBikes').textContent = state.bikes.length;
+
+      // Render Villas (Smart Sort + Leading Zero Search)
+      const vQuery = normalizeText(document.getElementById('searchVillas').value);
+      const vStripped = stripLeadingZeros(vQuery);
+      const statusRank = { NOT_STARTED: 1, RESCHEDULED: 2, DONE: 3 };
+      const statusLabel = { NOT_STARTED: 'Not Started', RESCHEDULED: 'Rescheduled', DONE: 'Done' };
+
+      const filteredVillas = state.villas
+        .filter(v => {
+          const matchStatus = currentFilter === 'ALL' || v.status === currentFilter;
+          const matchSearch = !vQuery || v.name.includes(vQuery) || stripLeadingZeros(v.name).includes(vStripped);
+          return matchStatus && matchSearch;
+        })
+        .sort((a, b) => (statusRank[a.status] - statusRank[b.status]) || a.name.localeCompare(b.name));
+
+      const villasContainer = document.getElementById('villasList');
+      if (filteredVillas.length === 0) {
+        villasContainer.innerHTML = `<div class="empty-state">لا توجد فلل مطابقة للبحث</div>`;
+      } else {
+        villasContainer.innerHTML = filteredVillas.map(v => `
+          <div class="card">
+            <div>
+              <div class="card-title">${v.name}</div>
+              ${v.completedAt && v.status === 'DONE' ? `<div class="card-sub">تم الإنجاز: ${formatDate(v.completedAt)}</div>` : ''}
+            </div>
+            <div class="card-actions">
+              <button class="status-badge status-${v.status}" onclick="cycleVillaStatus(${v.id})">${statusLabel[v.status]}</button>
+              <button class="del-btn" onclick="deleteVilla(${v.id})" title="حذف">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Render Bikes
+      const bQuery = normalizeText(document.getElementById('searchBikes').value);
+      const filteredBikes = state.bikes
+        .filter(b => !bQuery || b.plate.includes(bQuery))
+        .sort((a, b) => a.plate.localeCompare(b.plate));
+
+      const bikesContainer = document.getElementById('bikesList');
+      if (filteredBikes.length === 0) {
+        bikesContainer.innerHTML = `<div class="empty-state">لا توجد دراجات مطابقة للبحث</div>`;
+      } else {
+        bikesContainer.innerHTML = filteredBikes.map(b => `
+          <div class="card">
+            <div>
+              <div class="card-title">${b.plate}</div>
+              <div class="card-sub">${b.type}</div>
+            </div>
+            <button class="del-btn" onclick="deleteBike(${b.id})" title="حذف">🗑️</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ---------- Villa Actions ----------
+    function cycleVillaStatus(id) {
+      const villa = state.villas.find(v => v.id === id);
+      if (!villa) return;
+      const oldStatus = villa.status;
+      const oldTime = villa.completedAt;
+      const nextMap = { NOT_STARTED: 'DONE', DONE: 'RESCHEDULED', RESCHEDULED: 'NOT_STARTED' };
+      villa.status = nextMap[villa.status];
+      villa.completedAt = villa.status === 'DONE' ? Date.now() : null;
+      vibrate(45);
+      saveState();
+      render();
+
+      showSnackbar(`${villa.name} ← ${villa.status.replace('_', ' ')}`, () => {
+        villa.status = oldStatus;
+        villa.completedAt = oldTime;
+      });
+    }
+
+    function deleteVilla(id) {
+      const idx = state.villas.findIndex(v => v.id === id);
+      if (idx === -1) return;
+      const [removed] = state.villas.splice(idx, 1);
+      saveState();
+      render();
+      showSnackbar(`تم حذف الفيلا ${removed.name}`, () => {
+        state.villas.splice(idx, 0, removed);
+      });
+    }
+
+    // ---------- Bike Actions ----------
+    function deleteBike(id) {
+      const idx = state.bikes.findIndex(b => b.id === id);
+      if (idx === -1) return;
+      const [removed] = state.bikes.splice(idx, 1);
+      saveState();
+      render();
+      showSnackbar(`تم حذف اللوحة ${removed.plate}`, () => {
+        state.bikes.splice(idx, 0, removed);
+      });
+    }
+
+    // ---------- Modals ----------
+    function openAddModal() {
+      if (currentTab === 'villas') {
+        document.getElementById('villaInput').value = '';
+        document.getElementById('villaError').textContent = '';
+        document.getElementById('villaModal').classList.add('open');
+        setTimeout(() => document.getElementById('villaInput').focus(), 100);
+      } else {
+        document.getElementById('bikeInput').value = 'ALB-';
+        document.getElementById('bikeError').textContent = '';
+        document.getElementById('bikeModal').classList.add('open');
+        setTimeout(() => document.getElementById('bikeInput').focus(), 100);
+      }
+    }
+
+    function closeModals() {
+      document.getElementById('villaModal').classList.remove('open');
+      document.getElementById('bikeModal').classList.remove('open');
+    }
+
+    function selectVillaStatus(s) {
+      selectedVillaStatus = s;
+      document.querySelectorAll('#villaStatusChips .chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.status === s);
+      });
+    }
+
+    function selectBikeType(t) {
+      selectedBikeType = t;
+      document.querySelectorAll('#bikeTypeChips .chip').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === t);
+      });
+    }
+
+    function setBikePrefix(prefix) {
+      const input = document.getElementById('bikeInput');
+      input.value = prefix;
+      input.focus();
+    }
+
+    function saveVilla(addAnother) {
+      const input = document.getElementById('villaInput');
+      const err = document.getElementById('villaError');
+      const name = normalizeText(input.value);
+      if (!name) {
+        err.textContent = 'يرجى إدخال اسم الفيلا';
+        return;
+      }
+      const dup = state.villas.find(v => v.name === name);
+      if (dup) {
+        err.textContent = `هذه الفيلا مسجلة مسبقاً بحالة: ${dup.status}`;
+        return;
+      }
+      const nextId = state.villas.reduce((m, v) => Math.max(m, v.id), 0) + 1;
+      state.villas.push({
+        id: nextId,
+        name,
+        status: selectedVillaStatus,
+        completedAt: selectedVillaStatus === 'DONE' ? Date.now() : null
+      });
+      vibrate(30);
+      saveState();
+      render();
+      if (addAnother) {
+        input.value = '';
+        err.textContent = '';
+        input.focus();
+      } else {
+        closeModals();
+      }
+    }
+
+    function saveBike(addAnother) {
+      const input = document.getElementById('bikeInput');
+      const err = document.getElementById('bikeError');
+      const plate = normalizeText(input.value);
+      if (plate.length <= 4) {
+        err.textContent = 'يرجى إكمال رقم اللوحة';
+        return;
+      }
+      const dup = state.bikes.find(b => b.plate === plate);
+      if (dup) {
+        err.textContent = `هذه اللوحة مسجلة مسبقاً كـ ${dup.type}`;
+        return;
+      }
+      const nextId = state.bikes.reduce((m, b) => Math.max(m, b.id), 0) + 1;
+      state.bikes.push({ id: nextId, plate, type: selectedBikeType });
+      vibrate(30);
+      saveState();
+      render();
+      if (addAnother) {
+        input.value = 'ALB-';
+        err.textContent = '';
+        input.focus();
+      } else {
+        closeModals();
+      }
+    }
+
+    // ---------- Bulk Import (CSV / TXT) ----------
+    function handleImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const text = (e.target.result || '').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/);
+        let addedV = 0, addedB = 0, skipped = 0;
+
+        lines.forEach(raw => {
+          const line = raw.trim();
+          if (!line || /^type/i.test(line) || line.startsWith('النوع')) return;
+          const parts = line.split(',').map(p => p.trim());
+
+          if (parts.length === 1) {
+            const val = normalizeText(parts[0]);
+            if (val.startsWith('ALB-')) {
+              if (!state.bikes.some(b => b.plate === val)) {
+                const id = state.bikes.reduce((m, b) => Math.max(m, b.id), 0) + 1;
+                state.bikes.push({ id, plate: val, type: 'Bicycle' });
+                addedB++;
+              } else skipped++;
+            } else {
+              if (!state.villas.some(v => v.name === val)) {
+                const id = state.villas.reduce((m, v) => Math.max(m, v.id), 0) + 1;
+                state.villas.push({ id, name: val, status: 'NOT_STARTED', completedAt: null });
+                addedV++;
+              } else skipped++;
+            }
+          } else {
+            const cat = parts[0].toUpperCase();
+            const val = normalizeText(parts[1]);
+            if (cat.includes('BIKE') || cat.includes('BICYCLE') || val.startsWith('ALB-')) {
+              const type = (parts[2] || '').toUpperCase().includes('TRI') ? 'Tricycle' : 'Bicycle';
+              if (!state.bikes.some(b => b.plate === val)) {
+                const id = state.bikes.reduce((m, b) => Math.max(m, b.id), 0) + 1;
+                state.bikes.push({ id, plate: val, type });
+                addedB++;
+              } else skipped++;
+            } else {
+              const stRaw = (parts[2] || '').toUpperCase();
+              const status = stRaw.includes('DONE') ? 'DONE' : stRaw.includes('RESCH') ? 'RESCHEDULED' : 'NOT_STARTED';
+              if (!state.villas.some(v => v.name === val)) {
+                const id = state.villas.reduce((m, v) => Math.max(m, v.id), 0) + 1;
+                state.villas.push({ id, name: val, status, completedAt: status === 'DONE' ? Date.now() : null });
+                addedV++;
+              } else skipped++;
+            }
+          }
+        });
+
+        saveState();
+        render();
+        showSnackbar(`تم استيراد ${addedV} فيلا و ${addedB} دراجة (تجاهل ${skipped} مكرر)`);
+      };
+      reader.readAsText(file, 'UTF-8');
+      event.target.value = '';
+    }
+
+    // ---------- Export CSV & Direct Share ----------
+    async function exportAndShareCSV() {
+      const total = state.villas.length;
+      const done = state.villas.filter(v => v.status === 'DONE').length;
+      const pending = state.villas.filter(v => v.status === 'NOT_STARTED').length;
+      const resch = state.villas.filter(v => v.status === 'RESCHEDULED').length;
+
+      let csv = '\uFEFFType,Name / Plate,Status / Category,Completed At\n';
+      state.villas.forEach(v => {
+        csv += `Villa,${v.name},${v.status},${formatDate(v.completedAt)}\n`;
+      });
+      state.bikes.forEach(b => {
+        csv += `Bicycle,${b.plate},${b.type},-\n`;
+      });
+
+      const summaryText =
+`📊 تقرير العمل اليومي للمجمع السكني
+--------------------------
+🏠 إجمالي الفلل: ${total}
+✅ المنجز (Done): ${done}
+⏳ المتبقي (Not Started): ${pending}
+📅 المؤجل (Rescheduled): ${resch}
+--------------------------
+🚲 إجمالي الدراجات المسجلة: ${state.bikes.length}`;
+
+      const fileName = `Compound_Report_${new Date().toISOString().slice(0,10)}.csv`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const file = new File([blob], fileName, { type: 'text/csv' });
+
+      // استخدام Web Share API على الهاتف لمشاركة الملف + النص مباشرة في واتساب
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: 'تقرير المجمع السكني', text: summaryText, files: [file] });
+          return;
+        } catch (err) {}
+      }
+
+      // بديل للكمبيوتر: تحميل الملف مباشرة
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      showSnackbar('تم تحميل ملف CSV بنجاح');
+    }
+
+    // ---------- Camera OCR (ROI + Regex) ----------
+    async function openCameraScanner() {
+      const overlay = document.getElementById('cameraOverlay');
+      const video = document.getElementById('cameraVideo');
+      overlay.classList.add('open');
+      document.getElementById('ocrHint').textContent = 'ضع اللوحة داخل المستطيل (ALB-...)';
+      flashOn = false;
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        video.srcObject = cameraStream;
+      } catch (err) {
+        document.getElementById('ocrHint').textContent = 'تعذر تشغيل الكاميرا (تأكد من HTTPS والإذن)';
+      }
+    }
+
+    function closeCameraScanner() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      document.getElementById('cameraOverlay').classList.remove('open');
+    }
+
+    async function toggleFlash() {
+      if (!cameraStream) return;
+      const track = cameraStream.getVideoTracks()[0];
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if (!caps.torch) {
+        showSnackbar('الفلاش غير مدعوم في هذا المتصفح');
+        return;
+      }
+      flashOn = !flashOn;
+      await track.applyConstraints({ advanced: [{ torch: flashOn }] });
+    }
+
+    function extractValidPlate(rawText) {
+      const cleaned = (rawText || '')
+        .toUpperCase()
+        .replace(/[\r\n\s]+/g, '')
+        .replace(/[—–]/g, '-');
+      const match = cleaned.match(/ALB-(?:[A-Z]-)?[0-9OILS]{3}/);
+      if (!match) return null;
+      const val = match[0];
+      const prefix = val.slice(0, -3);
+      const digits = val.slice(-3)
+        .replace(/O/g, '0')
+        .replace(/[IL]/g, '1')
+        .replace(/S/g, '5');
+      return /^\d{3}$/.test(digits) ? prefix + digits : null;
+    }
+
+    async function captureAndScan() {
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.getElementById('roiCanvas');
+      const hint = document.getElementById('ocrHint');
+      if (!video.videoWidth) return;
+
+      hint.textContent = 'جارٍ قراءة اللوحة...';
+
+      // قص منطقة المنتصف (ROI) فقط قبل تمريرها لمحرك OCR
+      const cropW = video.videoWidth * 0.82;
+      const cropH = video.videoHeight * 0.24;
+      const cropX = (video.videoWidth - cropW) / 2;
+      const cropY = (video.videoHeight - cropH) / 2;
+
+      canvas.width = cropW;
+      canvas.height = cropH;
+      canvas.getContext('2d').drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+      try {
+        const result = await Tesseract.recognize(canvas, 'eng');
+        const plate = extractValidPlate(result.data.text);
+        if (plate) {
+          vibrate(60);
+          document.getElementById('bikeInput').value = plate;
+          closeCameraScanner();
+          showSnackbar(`تم التقاط اللوحة: ${plate}`);
+        } else {
+          hint.textContent = 'لم يتم العثور على لوحة ALB-...، حاول مرة أخرى';
+        }
+      } catch (e) {
+        hint.textContent = 'حدث خطأ أثناء القراءة';
+      }
+    }
+
+    // Start
+    render();
+  </script>
+</body>
+</html>
